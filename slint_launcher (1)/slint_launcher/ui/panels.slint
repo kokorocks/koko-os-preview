@@ -1,0 +1,123 @@
+// Popup menu, dialog, the pretend app window and recent-app cards.
+import { Theme } from "theme.slint";
+
+export struct MenuEntry { label: string, danger: bool }
+export struct SheetRow { name: string, size: string }
+export struct CardData {
+    x: length, y: length, w: length, h: length,
+    alpha: float, name: string, image: image, color: color,
+}
+
+export component Popup inherits Rectangle {
+    in property <[MenuEntry]> entries;
+    in property <length> menu-x;
+    in property <length> menu-y;
+    in property <float> shown;
+    in property <bool> active;
+    callback selected(int);
+    callback dismissed;
+
+    TouchArea { enabled: root.active; clicked => { root.dismissed(); } }
+    Rectangle {
+        x: root.menu-x;
+        y: root.menu-y + (1 - root.shown) * 12px;
+        width: 232px;
+        height: root.entries.length * 46px + 12px;
+        opacity: root.shown;
+        border-radius: 24px;
+        background: #f4f5f4f6;
+        drop-shadow-blur: 26px;
+        drop-shadow-color: #0009;
+        for entry[i] in root.entries: Rectangle {
+            x: 6px; y: 6px + i * 46px; width: parent.width - 12px; height: 46px;
+            border-radius: 18px;
+            background: item.pressed ? #00000016 : transparent;
+            Text {
+                x: 14px; width: parent.width - 28px; text: entry.label;
+                color: entry.danger ? #c8302a : Theme.ink;
+                font-size: 14px; font-weight: 500; horizontal-alignment: left;
+            }
+            item := TouchArea { enabled: root.active; clicked => { root.selected(i); } }
+        }
+    }
+}
+
+export component Dialog inherits Rectangle {
+    in property <string> heading;
+    in property <string> message;
+    in property <[MenuEntry]> buttons;
+    callback selected(int);
+
+    background: #00000090;
+    TouchArea { }
+    Rectangle {
+        width: 300px;
+        height: 150px;
+        border-radius: 28px;
+        background: #f4f5f4;
+        Text { x: 24px; y: 24px; width: 252px; text: root.heading; color: Theme.ink; font-size: 18px; font-weight: 700; horizontal-alignment: left; }
+        Text { x: 24px; y: 58px; width: 252px; text: root.message; color: Theme.ink-soft; font-size: 13px; horizontal-alignment: left; }
+        for button[i] in root.buttons: Rectangle {
+            x: 300px - (root.buttons.length - i) * 112px - 16px; y: 94px; width: 104px; height: 40px;
+            border-radius: 20px;
+            background: button.danger ? (area.pressed ? #9d231e : #c8302a) : (area.pressed ? #00000018 : transparent);
+            Text { text: button.label; color: button.danger ? white : Theme.ink; font-size: 14px; font-weight: 600; }
+            area := TouchArea { clicked => { root.selected(i); } }
+        }
+    }
+}
+
+component Skeleton inherits Rectangle {
+    for i in 5: Rectangle {
+        x: 16px; y: i * 74px; width: parent.width - 32px; height: 62px;
+        border-radius: 18px; background: #ffffff0e;
+        Rectangle { x: 14px; y: 15px; width: 32px; height: 32px; border-radius: 16px; background: #ffffff18; }
+        Rectangle { x: 58px; y: 18px; width: (parent.width - 80px) * (0.5 + mod(i, 3) * 0.15); height: 9px; border-radius: 5px; background: #ffffff26; }
+        Rectangle { x: 58px; y: 36px; width: (parent.width - 80px) * 0.4; height: 8px; border-radius: 4px; background: #ffffff14; }
+    }
+}
+
+export component AppWindow inherits Rectangle {
+    in property <string> name;
+    in property <image> image;
+    in property <color> tone;
+    background: #121316;
+    clip: true;
+    // splash (while small) and the page (once big) cross-fade
+    property <float> big: max(0.0, min(1.0, (self.width / 1px - 120) / 100));
+    Rectangle {
+        opacity: 1 - root.big;
+        background: root.tone;
+        Image { width: min(30px, parent.width * 0.5); height: self.width; source: root.image; colorize: white; }
+    }
+    Rectangle {
+        opacity: root.big;
+        Rectangle {
+            y: 0;
+            height: parent.height * 0.24;
+            background: root.tone;
+            Image { x: 24px; y: parent.height - 92px; width: 34px; height: 34px; source: root.image; colorize: white; }
+            Text { x: 24px; y: parent.height - 50px; width: parent.width - 48px; text: root.name; color: white; font-size: 28px; font-weight: 700; horizontal-alignment: left; }
+        }
+        Skeleton { y: parent.height * 0.24 + 16px; height: parent.height * 0.7; clip: true; }
+    }
+}
+
+export component RecentCard inherits Rectangle {
+    in property <CardData> data;
+    x: data.x;
+    y: data.y;
+    width: data.w;
+    height: data.h;
+    opacity: data.alpha;
+    Rectangle {
+        border-radius: 28px;
+        clip: true;
+        AppWindow { name: root.data.name; image: root.data.image; tone: root.data.color; }
+    }
+    Rectangle {
+        x: (parent.width - self.width) / 2; y: -22px; width: 44px; height: 44px; border-radius: 22px;
+        background: root.data.color; border-width: 2px; border-color: white;
+        Image { width: 24px; height: 24px; source: root.data.image; colorize: white; }
+    }
+}

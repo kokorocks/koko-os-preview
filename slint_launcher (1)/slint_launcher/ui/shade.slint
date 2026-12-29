@@ -1,0 +1,102 @@
+// Notification shade, styled as frosted light cards.
+import { Theme } from "theme.slint";
+import { Frost } from "tile.slint";
+
+export struct NoteData {
+    x: length,
+    y: length,
+    alpha: float,
+    title: string,
+    age: string,
+    text: string,
+    count: int,
+    image: image,
+    color: color,
+}
+
+export component NoteCard inherits Rectangle {
+    in property <NoteData> data;
+    width: 358px;
+    height: 74px;
+    opacity: data.alpha;
+
+    if data.count > 1: Frost {       // the cards peeking out underneath
+        x: 16px; y: 10px; width: parent.width - 32px; height: parent.height;
+        sx: root.data.x + 16px; sy: root.data.y + 10px;
+        border-radius: 22px; tint: #e9ecebb0; edge: #ffffff80;
+    }
+    Frost {
+        sx: root.data.x; sy: root.data.y;
+        border-radius: 22px; tint: Theme.card; edge: #ffffffa0;
+        Rectangle {
+            x: 14px; y: 16px; width: 42px; height: 42px;
+            border-radius: 14px; background: root.data.color;
+            Image { width: 24px; height: 24px; source: root.data.image; colorize: white; }
+        }
+        heading := Text {
+            x: 70px; y: 15px; text: root.data.title; color: Theme.ink; font-size: 14px; font-weight: 700;
+        }
+        Text {
+            x: heading.x + heading.preferred-width + 6px; y: 17px;
+            text: "•  " + root.data.age; color: Theme.ink-soft; font-size: 11px;
+        }
+        Text {
+            x: 70px; y: 40px; width: parent.width - 96px; text: root.data.text;
+            color: Theme.ink; font-size: 12px; overflow: elide; horizontal-alignment: left;
+        }
+    }
+    if data.count > 1: Rectangle {
+        x: parent.width - 14px; y: 27px; width: 21px; height: 21px; border-radius: 11px;
+        background: #3b3034;
+        Text { text: root.data.count; color: white; font-size: 11px; font-weight: 700; }
+    }
+}
+
+component Toggle inherits Rectangle {
+    in property <bool> on;
+    in property <image> icon;
+    in property <string> label;
+    width: 56px;
+    height: 56px;
+    Rectangle {
+        border-radius: 28px;
+        background: root.on ? #f4f5f4 : #ffffff24;
+        animate background { duration: 140ms; }
+        Image { width: 24px; height: 24px; source: root.icon; colorize: root.on ? Theme.ink : white; }
+    }
+    Text { x: -12px; y: 59px; width: 80px; text: root.label; color: #eeeef0; font-size: 10px; horizontal-alignment: center; }
+}
+
+export component QuickSettings inherits Rectangle {
+    in property <[bool]> states;
+    in property <float> brightness;
+    in property <string> hour;
+    in property <string> minute;
+    in property <string> date;
+
+    Text {
+        x: 22px; y: 40px; width: 200px; height: 48px; text: root.hour + ":" + root.minute;
+        color: white; font-family: Theme.dot-font; font-size: 40px; horizontal-alignment: left;
+    }
+    Text {
+        x: 210px; y: 58px; width: 158px; text: root.date; color: white;
+        font-size: 13px; font-weight: 600; horizontal-alignment: right;
+    }
+    Toggle { x: 33px; y: 112px; on: root.states[0]; label: "Wi-Fi"; icon: @image-url("../assets/icons/wifi-high.svg"); }
+    Toggle { x: 122px; y: 112px; on: root.states[1]; label: "Bluetooth"; icon: @image-url("../assets/icons/bluetooth.svg"); }
+    Toggle { x: 211px; y: 112px; on: root.states[2]; label: "Torch"; icon: @image-url("../assets/icons/flashlight.svg"); }
+    Toggle { x: 300px; y: 112px; on: root.states[3]; label: "Silence"; icon: @image-url("../assets/icons/bell-slash.svg"); }
+    Rectangle {
+        x: 22px; y: 192px; width: 346px; height: 40px; border-radius: 20px; background: #ffffff24; clip: true;
+        Rectangle { x: 0; width: max(40px, parent.width * root.brightness); border-radius: 20px; background: #f4f5f4; }
+        Image { x: 10px; width: 20px; height: 20px; source: @image-url("../assets/icons/sun.svg"); colorize: Theme.ink; }
+    }
+}
+
+export component ClearButton inherits Rectangle {
+    Rectangle {
+        x: 167px; y: 692px; width: 56px; height: 56px; border-radius: 28px; background: #2e2629;
+        Image { width: 22px; height: 22px; source: @image-url("../assets/icons/x.svg"); colorize: white; }
+    }
+    Text { x: 135px; y: 754px; width: 120px; text: "Clear All"; color: white; font-size: 11px; font-weight: 600; horizontal-alignment: center; }
+}

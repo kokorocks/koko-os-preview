@@ -1,0 +1,99 @@
+export struct Tile {
+    id: int,
+    title: string,
+    color: color,
+    is_folder: bool,
+    col: int,
+    row: int,
+    col_span: int,
+    row_span: int,
+    children: [string],
+}
+
+export component MainWindow inherits Window {
+    title: "Slint Grid";
+    width: 560px;
+    height: 600px;
+    background: #16161e;
+
+    in-out property <int> grid_size: 4;
+    in-out property <[Tile]> tiles;
+    in-out property <bool> open_folder: false;
+    in-out property <string> folder_title: "";
+    in-out property <[string]> folder_items;
+
+    callback set_size(int);
+    callback click_tile(int);
+    callback take_out(string);
+    callback close_folder();
+
+    private property <length> board: 460px;
+    private property <length> gap: 8px;
+    private property <length> cell: (board - (grid_size - 1) * gap) / grid_size;
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        alignment: center;
+
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: center;
+            for n in [2, 3, 4, 5]: Rectangle {
+                width: 48px; height: 28px; border-radius: 4px;
+                background: root.grid_size == n ? #7aa2f7 : #24283b;
+                Text { text: n + "x" + n; color: #fff; font-size: 12px; }
+                TouchArea { clicked => { root.set_size(n); } }
+            }
+        }
+
+        Rectangle {
+            width: board; height: board; background: #1a1b26; border-radius: 8px; clip: true;
+            for t in root.tiles: Rectangle {
+                x: t.col * (cell + gap);
+                y: t.row * (cell + gap);
+                width: t.col_span * cell + (t.col_span - 1) * gap;
+                height: t.row_span * cell + (t.row_span - 1) * gap;
+                border-radius: 8px;
+                background: t.is_folder ? #292e42 : t.color;
+                border-width: t.is_folder ? 2px : 0px;
+                border-color: #7aa2f7;
+
+                VerticalLayout {
+                    padding: 6px; spacing: 4px; alignment: center;
+                    Text { text: (t.is_folder ? "[Folder] " : "") + t.title; color: #fff; font-size: 12px; wrap: word-wrap; }
+                    if t.is_folder: HorizontalLayout {
+                        spacing: 4px; alignment: center;
+                        for c in t.children: Rectangle {
+                            width: 28px; height: 22px; border-radius: 3px; background: #414868;
+                            Text { text: c; color: #fff; font-size: 9px; overflow: elide; }
+                        }
+                    }
+                }
+                TouchArea { clicked => { root.click_tile(t.id); } }
+            }
+        }
+    }
+
+    if root.open_folder: Rectangle {
+        width: 100%; height: 100%; background: #00000088;
+        TouchArea { clicked => { root.close_folder(); } }
+        Rectangle {
+            width: 280px; height: 240px; background: #24283b; border-radius: 8px;
+            TouchArea {}
+            VerticalLayout {
+                padding: 14px; spacing: 8px;
+                Text { text: root.folder_title; color: #fff; font-size: 15px; }
+                for item in root.folder_items: HorizontalLayout {
+                    spacing: 8px; alignment: space-between;
+                    Text { text: item; color: #c0caf5; vertical-alignment: center; }
+                    Rectangle {
+                        width: 68px; height: 24px; border-radius: 4px; background: #7aa2f7;
+                        Text { text: "Take out"; color: #16161e; font-size: 11px; }
+                        TouchArea { clicked => { root.take_out(item); } }
+                    }
+                }
+            }
+        }
+    }
+}

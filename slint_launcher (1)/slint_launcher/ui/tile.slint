@@ -1,0 +1,219 @@
+// Everything that can sit on the home screen: app icons, folders and widgets.
+import "../assets/fonts/Doto-ExtraBold.ttf";
+import "../assets/fonts/SpaceMono-Regular.ttf";
+import { Theme, Wall } from "theme.slint";
+
+export struct IconData {
+    x: length,
+    y: length,
+    w: length,
+    h: length,
+    page: int,
+    fixed: bool,          // true: not moved by page scrolling
+    hidden: bool,         // the held item; the "ghost" is drawn instead
+    kind: string,         // square, circle, pill, folder, clock, weather, art, player
+    name: string,
+    image: image,
+    mini: [image],
+    dot: bool,            // has a notification
+    pressed: bool,
+    target: bool,         // about to receive a drop
+    label: bool,
+    instant: bool,        // position is being animated by Python
+    a: string,
+    b: string,
+    c: string,
+    title: string,
+    artist: string,
+    progress: float,
+    playing: bool,
+}
+
+// A piece of frosted glass. sx/sy are its position on screen.
+export component Frost inherits Rectangle {
+    in property <length> sx;
+    in property <length> sy;
+    in property <color> tint: Theme.glass;
+    in property <color> edge: Theme.edge;
+    clip: true;
+    Image {
+        x: Wall.shift - root.sx;
+        y: -root.sy;
+        width: 480px;
+        height: 800px;
+        source: Wall.blurred;
+    }
+    Rectangle { background: root.tint; border-radius: root.border-radius; }
+    Rectangle { border-radius: root.border-radius; border-width: 1px; border-color: root.edge; }
+    @children
+}
+
+component Bubble inherits Rectangle {
+    in property <string> text;
+    in property <color> ink: #111;
+    border-radius: self.width / 2;
+    Text { text: root.text; color: root.ink; font-family: Theme.mono-font; font-size: 17px; }
+}
+
+component Clock inherits Frost {
+    in property <string> hour;
+    in property <string> minute;
+    tint: #00000070;
+    border-radius: 34px;
+    Rectangle { x: parent.width / 2; y: 0; width: 1px; height: 100%; background: #8a6a48; }
+    Text {
+        x: parent.width / 2 - 39px; width: 34px; text: root.hour; color: Theme.accent;
+        font-family: Theme.mono-font; font-size: 17px; horizontal-alignment: right;
+    }
+    Text {
+        x: parent.width / 2 + 6px; width: 34px; text: root.minute; color: white;
+        font-family: Theme.mono-font; font-size: 17px; horizontal-alignment: left;
+    }
+}
+
+component Weather inherits Frost {
+    in property <string> first;
+    in property <string> second;
+    in property <string> third;
+    property <length> d: self.width * 0.41;
+    border-radius: 34px;
+    Bubble { x: parent.width * 0.09; y: parent.height * 0.09; width: root.d; height: root.d; background: white; text: root.first; }
+    Bubble { x: parent.width * 0.11; y: parent.height * 0.54; width: root.d; height: root.d; background: white; text: root.second; }
+    Bubble { x: parent.width * 0.54; y: parent.height * 0.52; width: root.d; height: root.d; background: #6b5138; ink: white; text: root.third; }
+    for column[i] in [
+        { rows: 7, alpha: 0.18 }, { rows: 7, alpha: 1.0 }, { rows: 5, alpha: 1.0 },
+        { rows: 3, alpha: 1.0 }, { rows: 1, alpha: 1.0 }] : Rectangle {
+        x: parent.width * 0.58 + i * 11px;
+        y: parent.height * 0.27 - column.rows * 4.5px;
+        width: 7px;
+        height: column.rows * 9px;
+        for row in column.rows: Rectangle {
+            y: row * 9px; width: 6px; height: 6px; border-radius: 3px;
+            background: white.with-alpha(column.alpha);
+        }
+    }
+}
+
+component Player inherits Rectangle {
+    in property <IconData> data;
+    in property <length> sx;
+    in property <length> sy;
+    property <int> bars: 44;
+    Text {
+        y: parent.height - 118px; width: 100%; height: 22px;
+        text: root.data.title; color: white; overflow: elide;
+        font-family: Theme.dot-font; font-size: 17px; horizontal-alignment: center;
+    }
+    Text {
+        y: parent.height - 94px; width: 100%; height: 18px;
+        text: root.data.artist; color: #d4d4d8;
+        font-family: Theme.mono-font; font-size: 12px; horizontal-alignment: center;
+    }
+    pill := Frost {
+        y: parent.height - 64px;          // 64 = PLAYER_BAR in geometry.py
+        height: 64px;
+        border-radius: 32px;
+        sx: root.sx;
+        sy: root.sy + self.y;
+        Rectangle {
+            x: 0; width: 64px; height: 64px; border-radius: 32px; background: #6b5138;
+            Image {
+                width: 24px; height: 24px; colorize: white;
+                source: root.data.playing ? @image-url("../assets/icons/pause.svg")
+                                          : @image-url("../assets/icons/play.svg");
+            }
+        }
+        Text { x: 74px; width: 40px; text: root.data.a; color: white; font-family: Theme.mono-font; font-size: 10px; }
+        wave := Rectangle {
+            x: 120px;                       // WAVE_LEFT
+            width: parent.width - 178px;    // minus WAVE_LEFT and WAVE_RIGHT
+            height: 34px;
+            for i in root.bars: Rectangle {
+                x: i * wave.width / root.bars;
+                width: 2px;
+                height: 3px + abs(i - (root.bars - 1) / 2) / root.bars * 56px;
+                y: (wave.height - self.height) / 2;
+                background: i / root.bars < root.data.progress ? #c4915f : #ffffff55;
+            }
+        }
+        Text { x: parent.width - 50px; width: 40px; text: root.data.b; color: white; font-family: Theme.mono-font; font-size: 10px; }
+    }
+}
+
+export component Tile inherits Rectangle {
+    in property <IconData> data;
+    in property <length> sx;
+    in property <length> sy;
+    in property <string> hour;
+    in property <string> minute;
+
+    // press feedback and the little swell of a drop target
+    property <float> zoom: data.pressed ? 0.9 : data.target ? 1.1 : 1.0;
+    animate zoom { duration: 130ms; easing: ease-out; }
+
+    body := Rectangle {
+        width: root.width * root.zoom;
+        height: root.height * root.zoom;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+
+        if data.target: Rectangle {
+            x: -8px; y: -8px; width: parent.width + 16px; height: parent.height + 16px;
+            border-radius: self.width / 2; background: #ffffff40;
+        }
+        if data.kind == "square": Frost {
+            sx: root.sx; sy: root.sy;
+            border-radius: self.width * 0.34;
+            tint: Theme.tile;
+            Image { width: parent.width * 0.54; height: self.width; source: data.image; colorize: white; }
+        }
+        if data.kind == "circle": Frost {
+            sx: root.sx; sy: root.sy;
+            border-radius: self.width / 2;
+            Image { width: 28px; height: 28px; source: data.image; colorize: white; }
+        }
+        if data.kind == "pill": Frost {
+            sx: root.sx; sy: root.sy;
+            border-radius: self.height / 2;
+            Image { x: 18px; y: (parent.height - self.height) / 2; width: 28px; height: 28px; source: data.image; colorize: white; }
+            Text {
+                x: 50px; width: parent.width - 60px; text: data.title; color: white;
+                font-family: Theme.dot-font; font-size: 17px; horizontal-alignment: center; overflow: elide;
+            }
+        }
+        if data.kind == "folder": Frost {
+            sx: root.sx; sy: root.sy;
+            border-radius: self.width / 2;
+            tint: #ffffff30;
+            for img[i] in data.mini: Image {
+                x: parent.width * (9 + mod(i, 2) * 22) / 58;
+                y: parent.height * (9 + floor(i / 2) * 22) / 58;
+                width: parent.width * 18 / 58;
+                height: self.width;
+                source: img;
+                colorize: white;
+            }
+        }
+        if data.kind == "clock": Clock { sx: root.sx; sy: root.sy; hour: root.hour; minute: root.minute; }
+        if data.kind == "weather": Weather { sx: root.sx; sy: root.sy; first: data.a; second: data.b; third: data.c; }
+        if data.kind == "art": Frost {
+            sx: root.sx; sy: root.sy;
+            border-radius: 40px;
+            Image {
+                x: 9px; y: 9px; width: parent.width - 18px; height: parent.height - 18px;
+                source: @image-url("../assets/art.png");
+            }
+        }
+        if data.kind == "player": Player { data: root.data; sx: root.sx; sy: root.sy; }
+
+        if data.dot: Rectangle {
+            x: parent.width - 12px; y: 1px; width: 11px; height: 11px; border-radius: 6px;
+            background: Theme.accent; border-width: 1px; border-color: #ffffffc0;
+        }
+        if data.label && (data.kind == "square" || data.kind == "folder"): Text {
+            x: -14px; y: parent.height + 5px; width: parent.width + 28px;
+            text: data.name; color: #f2f2f4; font-size: 11.5px;
+            horizontal-alignment: center; overflow: elide;
+        }
+    }
+}

@@ -1,0 +1,247 @@
+import { IconData, AppIcon } from "icon.slint";
+import { MenuEntry, Result, PillButton, ContextMenu, Dialog, Search, AppScreen, RenameField } from "overlays.slint";
+export { IconData, MenuEntry, Result }
+
+component DropZone inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    y: 40px; height: 48px; width: 170px; border-radius: 24px;
+    background: active ? #ff3b30dd : #00000055;
+    animate background { duration: 120ms; }
+    Text { text: root.text; color: white; font-size: 14px; font-weight: 600; }
+}
+
+export component Launcher inherits Window {
+    always-on-top: true;
+    title: "Slint Home Screen";
+    width: 390px;
+    height: 800px;
+
+    in property <[IconData]> icons;
+    in property <[IconData]> folder-icons;
+    in property <IconData> ghost;
+    in property <bool> ghost-visible;
+    in property <bool> lifted;
+    in property <length> scroll;
+    in property <bool> swiping;
+    in property <int> page;
+    in property <int> page-count;
+    in property <float> library-progress;
+    in property <bool> edit;
+    in property <bool> dragging;
+    in property <string> zone;
+    in property <bool> folder-open;
+    in property <length> panel-x;
+    in property <length> panel-y;
+    in property <length> panel-width;
+    in property <length> panel-height;
+    in property <string> folder-name;
+    in property <bool> renaming;
+    in property <bool> menu-open;
+    in property <[MenuEntry]> menu-entries;
+    in property <length> menu-x;
+    in property <length> menu-y;
+    in property <bool> dialog-open;
+    in property <string> dialog-title;
+    in property <string> dialog-message;
+    in property <[MenuEntry]> dialog-buttons;
+    in property <bool> app-open;
+    in property <length> app-x;
+    in property <length> app-y;
+    in property <string> app-name;
+    in property <image> app-image;
+    in property <bool> search-open;
+    in property <[Result]> results;
+    in property <string> toast;
+    in property <string> clock;
+    in property <int> wallpaper;
+
+    callback pointer-down(length, length);
+    callback pointer-move(length, length);
+    callback pointer-up(length, length);
+    callback pointer-cancel;
+    callback wheel(float);
+    callback done;
+    callback reset;
+    callback next-wallpaper;
+    callback menu-selected(int);
+    callback menu-dismissed;
+    callback dialog-selected(int);
+    callback title-clicked;
+    callback rename(string, bool);
+    callback search-edited(string);
+    callback search-picked(int);
+    callback search-closed;
+    callback go-home;
+
+    // Animated copy of `scroll`, so page changes glide but swipes track the finger.
+    property <length> offset: root.scroll;
+    animate offset { duration: root.swiping ? 0ms : 300ms; easing: ease-out; }
+
+    // ---- wallpaper --------------------------------------------------------
+    Rectangle {
+        background: root.wallpaper == 0 ? @linear-gradient(160deg, #27306b 0%, #7a3b8f 55%, #e2766b 100%)
+            : root.wallpaper == 1 ? @linear-gradient(170deg, #06343f 0%, #0f7c78 60%, #8fd0a0 100%)
+            : root.wallpaper == 2 ? @linear-gradient(180deg, #101014 0%, #2b2f3a 100%)
+            : @linear-gradient(150deg, #123a7a 0%, #3b82c4 55%, #d9a7c7 100%);
+    }
+
+    // ---- input: one surface under everything, hit-testing is in Python ----
+    TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                root.pointer-down(self.mouse-x, self.mouse-y);
+            } else if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
+                root.pointer-up(self.mouse-x, self.mouse-y);
+            } else if (event.kind == PointerEventKind.cancel) {
+                root.pointer-cancel();
+            }
+        }
+        moved => { root.pointer-move(self.mouse-x, self.mouse-y); }
+        scroll-event(event) => {
+            root.wheel((abs(event.delta-x) > abs(event.delta-y) ? event.delta-x : event.delta-y) / 1px);
+            accept
+        }
+    }
+
+    // ---- status bar -------------------------------------------------------
+    Text { x: 24px; y: 10px; text: root.clock; color: white; font-size: 14px; font-weight: 700; }
+    for h[i] in [5px, 7px, 9px, 11px]: Rectangle {
+        x: 300px + i * 5px; y: 23px - h; width: 3px; height: h; background: white; border-radius: 1px;
+    }
+    Rectangle {
+        x: 330px; y: 12px; width: 28px; height: 12px; border-radius: 3px;
+        border-width: 1px; border-color: white;
+        Rectangle { x: 2px; y: 2px; width: 19px; height: 8px; background: white; border-radius: 1px; }
+    }
+
+    // ---- dock backdrop, page dots, search pill ----------------------------
+    Rectangle {
+        x: 12px; y: root.library-progress > 0.5 ? 852px : 690px;
+        width: 366px; height: 96px; border-radius: 32px; background: #ffffff33;
+        animate y { duration: 280ms; easing: ease-out; }
+    }
+    if !root.edit && root.library-progress < 0.5: Rectangle {
+        x: 145px; y: 650px; width: 100px; height: 28px; border-radius: 14px; background: #ffffff30;
+        Text { text: "Search"; color: white; font-size: 12px; }
+    }
+    if root.edit && root.library-progress < 0.5: Rectangle {
+        y: 650px; height: 28px;
+        for i in root.page-count: Rectangle {
+            x: (parent.width - root.page-count * 16px) / 2 + i * 16px + 4px;
+            y: 10px; width: 8px; height: 8px; border-radius: 4px;
+            background: i == root.page ? white : #ffffff66;
+        }
+    }
+
+    Text {
+        x: root.page-count * root.width - root.offset; y: 58px; width: root.width; height: 36px;
+        text: "App Library"; color: white; font-size: 24px; font-weight: 700; horizontal-alignment: center;
+    }
+
+    // ---- icons --------------------------------------------------------------
+    for data in root.icons: AppIcon {
+        data: data;
+        jiggle: root.edit && !data.hidden && !root.folder-open;
+        property <length> slot-x: data.x;
+        property <length> slot-y: data.y;
+        animate slot-x, slot-y { duration: data.hidden ? 0ms : 260ms; easing: ease-out; }
+        x: slot-x + (data.fixed ? 0px : data.page * root.width - root.offset);
+        y: slot-y;
+        opacity: data.hidden ? 0 : 1;
+    }
+
+    // ---- edit mode bar / drop zones ---------------------------------------
+    if root.edit && !root.dragging && !root.folder-open && root.library-progress < 0.5: Rectangle {
+        y: 44px; height: 34px;
+        PillButton { x: 16px; width: 64px; text: "Reset"; clicked => { root.reset(); } }
+        PillButton { x: 134px; width: 122px; text: "Wallpaper"; clicked => { root.next-wallpaper(); } }
+        PillButton { x: parent.width - 80px; width: 64px; text: "Done"; clicked => { root.done(); } }
+    }
+    if root.dragging && !root.folder-open: Rectangle {
+        DropZone { x: 16px; text: "Remove"; active: root.zone == "remove"; }
+        DropZone { x: 204px; text: "Delete"; active: root.zone == "delete"; }
+    }
+
+    // ---- open folder --------------------------------------------------------
+    if root.folder-open: Rectangle {
+        background: #000000a8;
+        // no TouchArea here: presses fall through to the gesture surface
+        Rectangle {
+            x: root.panel-x; y: root.panel-y; width: root.panel-width; height: root.panel-height;
+            border-radius: 34px;
+            background: #ffffff40;
+        }
+        if !root.renaming: Rectangle {
+            y: root.panel-y - 58px; height: 40px;
+            Text { text: root.folder-name; color: white; font-size: 26px; font-weight: 700; }
+            TouchArea {
+                x: 60px; width: parent.width - 120px;
+                clicked => { root.title-clicked(); }
+            }
+        }
+        if root.renaming: RenameField {
+            x: 70px; y: root.panel-y - 58px; width: 250px;
+            name: root.folder-name;
+            edited(text) => { root.rename(text, false); }
+            accepted(text) => { root.rename(text, true); }
+        }
+    }
+    for data in root.folder-icons: AppIcon {
+        data: data;
+        jiggle: root.edit && !data.hidden;
+        property <length> slot-x: data.x;
+        property <length> slot-y: data.y;
+        animate slot-x, slot-y { duration: data.hidden ? 0ms : 240ms; easing: ease-out; }
+        x: slot-x;
+        y: slot-y;
+        opacity: data.hidden ? 0 : 1;
+    }
+
+    // ---- long-press menu ----------------------------------------------------
+    if root.menu-open: ContextMenu {
+        background: #00000066;
+        entries: root.menu-entries;
+        menu-x: root.menu-x;
+        menu-y: root.menu-y;
+        selected(i) => { root.menu-selected(i); }
+        dismissed => { root.menu-dismissed(); }
+    }
+
+    // The held (or long-pressed) icon, above everything else.
+    if root.ghost-visible: AppIcon {
+        data: root.ghost;
+        show-label: !root.lifted;
+        x: root.ghost.x;
+        y: root.ghost.y;
+        transform-scale: root.lifted ? 1.15 : 1.0;
+    }
+
+    if root.search-open: Search {
+        results: root.results;
+        edited(text) => { root.search-edited(text); }
+        picked(i) => { root.search-picked(i); }
+        closed => { root.search-closed(); }
+    }
+
+    AppScreen {
+        open: root.app-open;
+        origin-x: root.app-x;
+        origin-y: root.app-y;
+        name: root.app-name;
+        image: root.app-image;
+        home => { root.go-home(); }
+    }
+
+    if root.dialog-open: Dialog {
+        heading: root.dialog-title;
+        message: root.dialog-message;
+        buttons: root.dialog-buttons;
+        selected(i) => { root.dialog-selected(i); }
+    }
+
+    if root.toast != "": Rectangle {
+        x: 30px; y: 610px; width: 330px; height: 36px; border-radius: 18px; background: #000000cc;
+        Text { text: root.toast; color: white; font-size: 12px; }
+    }
+}

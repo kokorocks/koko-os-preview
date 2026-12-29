@@ -1,0 +1,388 @@
+import { Theme, Wall } from "theme.slint";
+import { IconData, Tile, Frost } from "tile.slint";
+import { NoteData, NoteCard, QuickSettings, ClearButton } from "shade.slint";
+import { MenuEntry, SheetRow, CardData, Popup, Dialog, AppWindow, RecentCard } from "panels.slint";
+export { IconData, NoteData, MenuEntry, SheetRow, CardData }
+
+component DropZone inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    y: 24px; height: 42px; width: 166px; border-radius: 21px;
+    background: active ? #c8302ae8 : #000000a0;
+    animate background { duration: 100ms; }
+    Text { text: root.text; color: white; font-size: 13px; font-weight: 600; }
+}
+
+export component Launcher inherits Window {
+always-on-top: true;
+    title: "Koko OS";
+    width: 390px;
+    height: 800px;
+    background: #0b0b0c;
+
+    in property <image> wallpaper;
+    in-out property <image> wallpaper-blur <=> Wall.blurred;
+    in-out property <length> shift <=> Wall.shift;
+    in property <image> backdrop;
+
+    in property <[IconData]> icons;
+    in property <[IconData]> folder-icons;
+    in property <[IconData]> drawer-icons;
+    in property <[NoteData]> notes;
+    in property <[CardData]> cards;
+    in property <IconData> ghost;
+    in property <bool> has-ghost;
+    in property <bool> has-outline;
+    in property <length> outline-x;
+    in property <length> outline-y;
+    in property <length> outline-w;
+    in property <length> outline-h;
+
+    in property <length> scroll;
+    in property <float> page-now;
+    in property <int> page-count;
+
+    in property <length> panel-x;
+    in property <length> panel-y;
+    in property <length> panel-w;
+    in property <length> panel-h;
+    in property <string> folder-title;
+    in property <float> folder-p;
+    in property <bool> folder-ready;
+
+    in property <float> drawer-p;
+    in property <length> drawer-scroll;
+    in property <int> drawer-focus;
+    in property <bool> drawer-open;
+    in property <string> query;
+
+    in property <float> shade-p;
+    in property <[bool]> toggles;
+    in property <float> brightness: 1.0;
+    in property <float> overview-p;
+
+    in property <NoteData> headsup;
+    in property <float> headsup-p;
+    in property <int> note-count;
+
+    in property <[MenuEntry]> menu-entries;
+    in property <length> menu-x;
+    in property <length> menu-y;
+    in property <float> menu-p;
+    in property <bool> menu-active;
+
+    in property <bool> dialog-open;
+    in property <string> dialog-title;
+    in property <string> dialog-message;
+    in property <[MenuEntry]> dialog-buttons;
+
+    in property <float> sheet-p;
+    in property <length> sheet-top;
+    in property <[SheetRow]> sheet-rows;
+
+    in property <bool> app-visible;
+    in property <length> app-x;
+    in property <length> app-y;
+    in property <length> app-w;
+    in property <length> app-h;
+    in property <length> app-radius;
+    in property <float> app-alpha;
+    in property <string> app-name;
+    in property <image> app-image;
+    in property <color> app-color;
+
+    in property <bool> dragging;
+    in property <bool> can-uninstall;
+    in property <string> zone;
+    in property <string> toast;
+    in property <float> toast-p;
+    in property <float> back-p;
+    in property <length> back-y;
+    in property <bool> back-right;
+    in property <string> hour;
+    in property <string> minute;
+    in property <string> date;
+
+    callback pointer-down(length, length);
+    callback pointer-move(length, length);
+    callback pointer-up(length, length);
+    callback pointer-cancel;
+    callback secondary(length, length);
+    callback wheel(length, length);
+    callback menu-selected(int);
+    callback menu-dismissed;
+    callback dialog-selected(int);
+    callback search(string);
+    callback search-submit;
+    callback rename(string);
+    callback key(string);
+
+    changed drawer-focus => { search-input.focus(); }
+    changed drawer-open => { if (!self.drawer-open) { keys.focus(); } }
+    changed query => { if (search-input.text != self.query) { search-input.text = self.query; } }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { root.key("back"); return accept; }
+            if (event.text == Key.LeftArrow) { root.key("left"); return accept; }
+            if (event.text == Key.RightArrow) { root.key("right"); return accept; }
+            reject
+        }
+        init => { self.focus(); }
+
+        Image { x: Wall.shift; y: 0; width: 480px; height: 800px; source: root.wallpaper; }
+
+        // one surface under everything: Python does the hit-testing and gestures
+        TouchArea {
+            pointer-event(event) => {
+                if (event.button == PointerEventButton.right) {
+                    if (event.kind == PointerEventKind.down) { root.secondary(self.mouse-x, self.mouse-y); }
+                } else if (event.kind == PointerEventKind.down) {
+                    root.pointer-down(self.mouse-x, self.mouse-y);
+                } else if (event.kind == PointerEventKind.up) {
+                    root.pointer-up(self.mouse-x, self.mouse-y);
+                } else if (event.kind == PointerEventKind.cancel) {
+                    root.pointer-cancel();
+                }
+            }
+            moved => { root.pointer-move(self.mouse-x, self.mouse-y); }
+            scroll-event(event) => { root.wheel(event.delta-x, event.delta-y); accept }
+        }
+
+        // ---- home screen ----------------------------------------------------
+        Rectangle {
+            visible: root.drawer-p < 0.99;
+            opacity: 1 - root.drawer-p;
+
+            if root.has-outline: Rectangle {
+                x: root.outline-x - 3px; y: root.outline-y - 3px;
+                width: root.outline-w + 6px; height: root.outline-h + 6px;
+                border-radius: min(28px, self.height / 2);
+                border-width: 2px; border-color: #ffffff90; background: #ffffff14;
+            }
+            for data in root.icons: Tile {
+                data: data;
+                hour: root.hour;
+                minute: root.minute;
+                property <length> slot-x: data.x;
+                property <length> slot-y: data.y;
+                width: data.w;
+                height: data.h;
+                animate slot-x, slot-y { duration: 230ms; easing: cubic-bezier(0.25, 1.25, 0.45, 1.0); }
+                x: slot-x + (data.fixed ? 0px : data.page * 390px - root.scroll);
+                y: slot-y - root.drawer-p * 50px;
+                sx: self.x;
+                sy: self.y;
+                visible: !data.hidden && self.x > -390px && self.x < 390px;
+            }
+            if root.page-count > 1: Rectangle {
+                y: 646px; height: 6px;
+                for i in root.page-count: Rectangle {
+                    x: 195px - root.page-count * 7px + i * 14px + 4px; width: 6px; height: 6px;
+                    border-radius: 3px; background: #ffffff50;
+                }
+                Rectangle {
+                    x: 195px - root.page-count * 7px + root.page-now * 14px + 1px; width: 12px; height: 6px;
+                    border-radius: 3px; background: white;
+                }
+            }
+            Frost {
+                x: 20px; y: 734px; width: 350px; height: 44px; border-radius: 22px;
+                sx: self.x; sy: self.y;
+                Image { x: 16px; width: 18px; height: 18px; source: @image-url("../assets/icons/magnifying-glass.svg"); colorize: #d8d8dc; }
+                Text { x: 46px; text: "Search apps"; color: #d8d8dc; font-size: 13px; }
+            }
+        }
+
+        // blurred copy of the home screen behind drawer, folders, menus and sheets
+        Image {
+            width: 390px; height: 800px; source: root.backdrop;
+            opacity: max(root.folder-p, max(root.drawer-p, max(root.menu-p * 0.75, root.sheet-p)));
+            visible: self.opacity > 0.005;
+        }
+
+        // ---- app drawer -------------------------------------------------------
+        Rectangle {
+            visible: root.drawer-p > 0.005;
+            opacity: min(1.0, root.drawer-p * 1.3);
+            y: (1 - root.drawer-p) * 420px;
+            Rectangle { y: 34px; height: 900px; border-radius: 30px; background: #0d0e10a8; }
+            Rectangle {
+                x: 20px; y: 50px; width: 350px; height: 46px; border-radius: 23px; background: #ffffff1f;
+                Image { x: 16px; width: 18px; height: 18px; source: @image-url("../assets/icons/magnifying-glass.svg"); colorize: #d8d8dc; }
+                if search-input.text == "": Text { x: 46px; text: "Search apps"; color: #a8a8ae; font-size: 14px; }
+                search-input := TextInput {
+                    x: 46px; width: parent.width - 62px; height: 22px; y: 12px;
+                    color: white; font-size: 14px; single-line: true;
+                    edited => { root.search(self.text); }
+                    accepted => { root.search-submit(); }
+                }
+            }
+            Rectangle {
+                y: 110px; height: 690px; clip: true;
+                for data in root.drawer-icons: Tile {
+                    data: data;
+                    x: data.x; y: data.y - root.drawer-scroll;
+                    width: data.w; height: data.h;
+                    sx: self.x; sy: self.y + 110px;
+                }
+            }
+        }
+
+        // ---- folder -----------------------------------------------------------
+        if root.folder-p > 0.01: Rectangle {
+            Rectangle {      // the backdrop behind is already blurred
+                x: root.panel-x; y: root.panel-y; width: root.panel-w; height: root.panel-h;
+                border-radius: 34px; background: #ffffff2c; border-width: 1px; border-color: Theme.edge;
+                opacity: root.folder-p;
+            }
+            Rectangle {
+                x: 55px; y: root.panel-y - 52px; width: 280px; height: 36px; opacity: root.folder-p;
+                TextInput {
+                    text: root.folder-title; enabled: root.folder-ready;
+                    color: white; font-size: 24px; font-weight: 700; single-line: true;
+                    horizontal-alignment: center;
+                    accepted => { root.rename(self.text); keys.focus(); }
+                    edited => { root.rename(self.text); }
+                }
+            }
+        }
+        for data in root.folder-icons: Tile {
+            data: data;
+            property <length> slot-x: data.x;
+            property <length> slot-y: data.y;
+            animate slot-x, slot-y { duration: root.folder-ready || root.dragging ? 200ms : 0ms; easing: ease-out; }
+            x: slot-x; y: slot-y; width: data.w; height: data.h;
+            sx: self.x; sy: self.y;
+            visible: !data.hidden;
+            opacity: min(1.0, root.folder-p * 1.5);
+        }
+
+        if root.dragging: Rectangle {
+            DropZone { x: root.can-uninstall ? 20px : 112px; text: "Remove"; active: root.zone == "remove"; }
+            if root.can-uninstall: DropZone { x: 204px; text: "Uninstall"; active: root.zone == "uninstall"; }
+        }
+
+        if root.menu-p > 0.01: Popup {
+            entries: root.menu-entries;
+            menu-x: root.menu-x;
+            menu-y: root.menu-y;
+            shown: root.menu-p;
+            active: root.menu-active;
+            selected(i) => { root.menu-selected(i); }
+            dismissed => { root.menu-dismissed(); }
+        }
+
+        if root.has-ghost: Tile {
+            data: root.ghost;
+            hour: root.hour;
+            minute: root.minute;
+            x: root.ghost.x; y: root.ghost.y; width: root.ghost.w; height: root.ghost.h;
+            sx: self.x; sy: self.y;
+        }
+
+        // ---- the running app ---------------------------------------------------
+        if root.app-visible: Rectangle {
+            x: root.app-x; y: root.app-y; width: root.app-w; height: root.app-h;
+            border-radius: root.app-radius;
+            opacity: root.app-alpha;
+            clip: true;
+            AppWindow { name: root.app-name; image: root.app-image; tone: root.app-color; }
+        }
+
+        // ---- recent apps -------------------------------------------------------
+        if root.overview-p > 0.01: Rectangle {
+            Image { width: 390px; height: 800px; source: root.backdrop; opacity: min(1.0, root.overview-p * 1.6); }
+            for data in root.cards: RecentCard { data: data; }
+            if root.cards.length == 0: Text { text: "No recent apps"; color: white; font-size: 16px; opacity: root.overview-p; }
+            if root.cards.length > 0: Rectangle {
+                x: 135px; y: 672px; width: 120px; height: 40px; border-radius: 20px;
+                background: #f4f5f4; opacity: root.overview-p;
+                Text { text: "Clear all"; color: Theme.ink; font-size: 13px; font-weight: 600; }
+            }
+        }
+
+        // ---- notification shade -------------------------------------------------
+        if root.shade-p > 0.005: Rectangle {
+            Image { width: 390px; height: 800px; source: root.backdrop; opacity: min(1.0, root.shade-p * 1.5); }
+            Rectangle { background: #ffffff; opacity: root.shade-p * 0.13; }
+            Rectangle {
+                y: (root.shade-p - 1) * 90px;
+                opacity: root.shade-p;
+                QuickSettings {
+                    states: root.toggles; brightness: root.brightness;
+                    hour: root.hour; minute: root.minute; date: root.date;
+                }
+            }
+            Rectangle {
+                y: 240px; height: 444px; clip: true;
+                for data in root.notes: NoteCard {
+                    data: data;
+                    property <length> slot-y: data.y;
+                    animate slot-y { duration: 200ms; easing: ease-out; }
+                    x: data.x;
+                    y: slot-y - 240px;
+                }
+            }
+            if root.notes.length == 0: Text { y: 420px; height: 30px; text: "No notifications"; color: white; font-size: 15px; opacity: root.shade-p; }
+            if root.notes.length > 0: ClearButton { opacity: root.shade-p; }
+        }
+
+        // ---- widget picker ---------------------------------------------------------
+        if root.sheet-p > 0.01: Rectangle {
+            y: (1 - root.sheet-p) * 300px;
+            opacity: root.sheet-p;
+            Rectangle {
+                y: root.sheet-top; height: 800px - root.sheet-top + 40px; border-radius: 30px; background: #1b1c1ff4;
+                Text { y: 18px; height: 24px; text: "Widgets"; color: white; font-size: 18px; font-weight: 700; }
+            }
+            for row[i] in root.sheet-rows: Rectangle {
+                x: 20px; y: root.sheet-top + 64px + i * 64px; width: 350px; height: 54px;
+                border-radius: 18px; background: #ffffff14;
+                Text { x: 18px; width: 220px; text: row.name; color: white; font-size: 15px; horizontal-alignment: left; }
+                Text { x: 250px; width: 82px; text: row.size; color: #a8a8ae; font-size: 12px; horizontal-alignment: right; }
+            }
+            if root.sheet-rows.length == 0: Text { y: root.sheet-top + 64px; height: 54px; text: "Every widget is already on screen"; color: #a8a8ae; font-size: 13px; }
+        }
+
+        if root.headsup-p > 0.01: NoteCard {
+            data: root.headsup;
+            x: 16px;
+            y: root.headsup-p * 128px - 88px;
+        }
+
+        // ---- status bar and navigation pill -----------------------------------------
+        Rectangle {
+            y: 0;
+            height: 34px;
+            Text { x: 24px; width: 80px; text: root.hour + ":" + root.minute; color: white; font-size: 13px; font-weight: 700; horizontal-alignment: left; visible: root.shade-p < 0.5; }
+            if root.note-count > 0 && root.shade-p < 0.5: Rectangle { x: 70px; y: 14px; width: 6px; height: 6px; border-radius: 3px; background: white; }
+            Image { x: 302px; width: 15px; height: 15px; source: @image-url("../assets/icons/wifi-high.svg"); colorize: white; visible: root.toggles[0]; }
+            Image { x: 322px; width: 15px; height: 15px; source: @image-url("../assets/icons/cell-signal-full.svg"); colorize: white; }
+            Image { x: 344px; width: 20px; height: 20px; source: @image-url("../assets/icons/battery-high.svg"); colorize: white; }
+        }
+        Rectangle { x: 135px; y: 790px; width: 120px; height: 4px; border-radius: 2px; background: #ffffffd0; }
+
+        if root.back-p > 0.01: Rectangle {
+            x: root.back-right ? 390px - root.back-p * 46px : -40px + root.back-p * 46px;
+            y: root.back-y - 20px; width: 40px; height: 40px; border-radius: 20px;
+            background: root.back-p > 0.75 ? #f4f5f4 : #2e2f33;
+            Image { width: 18px; height: 18px; source: @image-url("../assets/icons/caret-left.svg"); colorize: root.back-p > 0.75 ? Theme.ink : white; }
+        }
+
+        if root.toast-p > 0.01: Rectangle {
+            x: 45px; y: 682px - root.toast-p * 10px; width: 300px; height: 36px; border-radius: 18px;
+            background: #f4f5f4; opacity: root.toast-p;
+            Text { text: root.toast; color: Theme.ink; font-size: 12px; }
+        }
+
+        if root.dialog-open: Dialog {
+            heading: root.dialog-title;
+            message: root.dialog-message;
+            buttons: root.dialog-buttons;
+            selected(i) => { root.dialog-selected(i); }
+        }
+
+        Rectangle { background: black; opacity: (1 - root.brightness) * 0.8; }
+    }
+}

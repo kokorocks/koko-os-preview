@@ -1,0 +1,43 @@
+{
+  "dock": [
+    "phone",
+    "messages",
+    "browser",
+    "music"
+  ],
+  "pages": [
+    [
+      "camera",
+      "photos",
+      "calendar",
+      "clock",
+      "maps",
+      "weather",
+      "notes",
+      "reminders",
+      "settings",
+      "f1",
+      "store",
+      "health",
+      "wallet",
+      "mail"
+    ],
+    [
+      "books",
+      "videos",
+      "podcasts",
+      "games"
+    ]
+  ],
+  "folders": {
+    "f1": {
+      "name": "Utilities",
+      "items": [
+        "files",
+        "calculator",
+        "contacts"
+      ]
+    }
+  },
+  "deleted": []
+}

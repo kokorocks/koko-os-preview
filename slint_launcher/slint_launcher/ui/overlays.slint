@@ -1,0 +1,173 @@
+import { LineEdit } from "std-widgets.slint";
+
+export struct MenuEntry { label: string, danger: bool }
+export struct Result { name: string, image: image }
+
+component Button inherits Rectangle {
+    in property <string> text;
+    in property <color> ink: white;
+    callback clicked;
+    height: 34px;
+    border-radius: 17px;
+    background: ta.pressed ? #00000070 : #00000045;
+    Text { text: root.text; color: root.ink; font-size: 13px; font-weight: 600; }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component PillButton inherits Button { }
+
+export component ContextMenu inherits Rectangle {
+    in property <[MenuEntry]> entries;
+    in property <length> menu-x;
+    in property <length> menu-y;
+    callback selected(int);
+    callback dismissed;
+
+    TouchArea { clicked => { root.dismissed(); } }
+    Rectangle {
+        x: root.menu-x;
+        y: root.menu-y;
+        width: 240px;
+        height: root.entries.length * 44px;
+        border-radius: 14px;
+        background: #f4f4f7f4;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: #0008;
+        clip: true;
+        for entry[i] in root.entries: Rectangle {
+            y: i * 44px;
+            height: 44px;
+            background: item.pressed ? #00000018 : transparent;
+            Text {
+                x: 16px; width: parent.width - 32px;
+                text: entry.label;
+                color: entry.danger ? #e0251b : #111;
+                font-size: 14px;
+                horizontal-alignment: left;
+            }
+            if i > 0: Rectangle { y: 0; height: 1px; background: #0000001a; }
+            item := TouchArea { clicked => { root.selected(i); } }
+        }
+    }
+}
+
+export component Dialog inherits Rectangle {
+    in property <string> heading;
+    in property <string> message;
+    in property <[MenuEntry]> buttons;
+    callback selected(int);
+
+    background: #00000080;
+    TouchArea { }                       // swallow taps behind the dialog
+    Rectangle {
+        width: 290px;
+        height: 106px + root.buttons.length * 46px;
+        border-radius: 18px;
+        background: #f4f4f7;
+        Text {
+            y: 18px; x: 16px; width: parent.width - 32px; height: 40px;
+            text: root.heading; color: #111; font-size: 16px; font-weight: 700;
+            horizontal-alignment: center; wrap: word-wrap;
+        }
+        Text {
+            y: 64px; x: 16px; width: parent.width - 32px;
+            text: root.message; color: #555; font-size: 12px;
+            horizontal-alignment: center; wrap: word-wrap;
+        }
+        for button[i] in root.buttons: Rectangle {
+            y: 102px + i * 46px;
+            height: 46px;
+            background: area.pressed ? #00000014 : transparent;
+            Rectangle { y: 0; height: 1px; background: #0000001f; }
+            Text {
+                text: button.label;
+                color: button.danger ? #e0251b : #0a6cff;
+                font-size: 15px;
+            }
+            area := TouchArea { clicked => { root.selected(i); } }
+        }
+    }
+}
+
+export component Search inherits Rectangle {
+    in property <[Result]> results;
+    callback edited(string);
+    callback picked(int);
+    callback closed;
+
+    background: #101018ee;
+    TouchArea { clicked => { root.closed(); } }
+    input := LineEdit {
+        x: 20px; y: 60px; width: parent.width - 100px; height: 40px;
+        placeholder-text: "Search apps";
+        edited(text) => { root.edited(text); }
+        accepted => { if (root.results.length > 0) { root.picked(0); } }
+        init => { self.focus(); }
+    }
+    Button { x: parent.width - 72px; y: 63px; width: 56px; text: "Close"; clicked => { root.closed(); } }
+    for result[i] in root.results: Rectangle {
+        x: 20px; y: 120px + i * 60px; width: parent.width - 40px; height: 54px;
+        border-radius: 14px;
+        background: row.pressed ? #ffffff38 : #ffffff1c;
+        Image { x: 8px; y: 6px; width: 42px; height: 42px; source: result.image; }
+        Text {
+            x: 62px; width: parent.width - 70px;
+            text: result.name; color: white; font-size: 15px; horizontal-alignment: left;
+        }
+        row := TouchArea { clicked => { root.picked(i); } }
+    }
+}
+
+// The pretend application that opens when an icon is tapped.
+export component AppScreen inherits Rectangle {
+    in property <bool> open;
+    in property <length> origin-x;
+    in property <length> origin-y;
+    in property <string> name;
+    in property <image> image;
+    callback home;
+
+    x: open ? 0px : origin-x;
+    y: open ? 0px : origin-y;
+    width: open ? 390px : 62px;
+    height: open ? 800px : 62px;
+    opacity: open ? 1 : 0;
+    border-radius: open ? 0px : 16px;
+    background: #f7f7fa;
+    clip: true;
+    animate x, y, width, height, border-radius { duration: 260ms; easing: ease-out; }
+    animate opacity { duration: 200ms; }
+
+    if root.open: TouchArea { }
+    Image {
+        x: (parent.width - self.width) / 2; y: parent.height * 0.3;
+        width: min(110px, parent.width); height: self.width; source: root.image;
+    }
+    Text {
+        y: parent.height * 0.3 + 128px; height: 30px;
+        text: root.name; color: #111; font-size: 24px; font-weight: 700;
+    }
+    Text {
+        y: parent.height * 0.3 + 166px; height: 20px;
+        text: "Demo app. Click the bar below to go home."; color: #777; font-size: 12px;
+    }
+    if root.open: Rectangle {
+        y: parent.height - 30px; height: 30px;
+        Rectangle { width: 134px; height: 5px; border-radius: 3px; background: #222; }
+        TouchArea { clicked => { root.home(); } }
+    }
+}
+
+export component RenameField inherits Rectangle {
+    in property <string> name;
+    callback edited(string);
+    callback accepted(string);
+    height: 40px;
+    LineEdit {
+        width: 100%; height: 100%;
+        horizontal-alignment: center;
+        init => { self.text = root.name; self.focus(); self.select-all(); }
+        edited(text) => { root.edited(text); }
+        accepted(text) => { root.accepted(text); }
+    }
+}

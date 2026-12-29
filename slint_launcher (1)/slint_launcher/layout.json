@@ -1,0 +1,103 @@
+{
+  "version": 3,
+  "dock": [
+    "phone",
+    "messages",
+    "camera",
+    "photos",
+    "videos"
+  ],
+  "pages": [
+    {
+      "w:clock": [
+        0,
+        0
+      ],
+      "w:weather": [
+        2,
+        0
+      ],
+      "w:art": [
+        0,
+        2
+      ],
+      "settings": [
+        2,
+        2
+      ],
+      "store": [
+        3,
+        2
+      ],
+      "chatgpt": [
+        2,
+        3
+      ],
+      "w:player": [
+        0,
+        4
+      ]
+    },
+    {
+      "browser": [
+        0,
+        0
+      ],
+      "music": [
+        1,
+        0
+      ],
+      "calendar": [
+        2,
+        0
+      ],
+      "clock": [
+        3,
+        0
+      ],
+      "maps": [
+        0,
+        1
+      ],
+      "mail": [
+        3,
+        1
+      ],
+      "f1": [
+        0,
+        5
+      ],
+      "wallet": [
+        2,
+        5
+      ],
+      "health": [
+        3,
+        5
+      ],
+      "f2": [
+        1,
+        1
+      ]
+    }
+  ],
+  "folders": {
+    "f1": {
+      "name": "Utilities",
+      "items": [
+        "files",
+        "calculator",
+        "contacts"
+      ]
+    },
+    "f2": {
+      "name": "Folder",
+      "items": [
+        "weather",
+        "notes"
+      ]
+    }
+  },
+  "shapes": {},
+  "uninstalled": []
+}

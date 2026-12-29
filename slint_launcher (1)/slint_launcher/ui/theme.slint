@@ -1,0 +1,17 @@
+export global Theme {
+    out property <color> accent: #c4915f;
+    out property <color> glass: #ffffff16;
+    out property <color> edge: #ffffff2a;
+    out property <color> tile: #1b1c1f8c;
+    out property <color> card: #f3f5f4d4;
+    out property <color> ink: #17191b;
+    out property <color> ink-soft: #55595d;
+    out property <string> dot-font: "Doto Black";
+    out property <string> mono-font: "Space Mono";
+}
+
+// The blurred wallpaper that all glass shows through.
+export global Wall {
+    in-out property <image> blurred;
+    in-out property <length> shift;
+}
